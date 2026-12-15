@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schultools – Planungsassistent und Klassenbildschirm</title>
+<meta name="theme-color" content="#c42a1f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/barlow.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ee,#121417);--paper:light-dark(#fff,#1b1e23);--ink:light-dark(#1d1d1b,#ecebe6);--mute:light-dark(#66655f,#a3a29b);--line:light-dark(#d8d6cc,#343840);--red:#c42a1f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,"Segoe UI",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:48px 20px 40px}
+h1{font:600 clamp(30px,5vw,44px)/1.1 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 10px}
+.lead{color:var(--mute);max-width:60ch;margin:0 0 32px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+a.tile{display:block;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px 22px 20px;color:inherit;text-decoration:none;border-top:5px solid var(--red);transition:transform .15s,box-shadow .15s}
+a.tile:hover,a.tile:focus-visible{transform:translateY(-2px);box-shadow:0 8px 24px rgb(0 0 0/.08);outline:none}
+a.tile h2{font:600 24px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 6px}
+a.tile p{margin:0;color:var(--mute)}
+a.tile span{display:inline-block;margin-top:14px;font-weight:600;color:var(--red)}
+.how{margin-top:36px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.how h2{font:600 20px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 8px}
+.how ol{margin:0;padding-left:1.3em}.how li{margin:4px 0}
+footer{margin-top:28px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Schultools</h1>
+  <p class="lead">Unterricht planen und im Schulzimmer zeigen – zwei Werkzeuge, die zusammenarbeiten. Alle Daten bleiben in deinem Browser auf diesem Gerät.</p>
+  <div class="tiles">
+    <a class="tile" href="planung/"><h2>Planungsassistent</h2><p>Mittelfristige Planung mit Lehrplan 21, Lernzielen, Lektionen, formativen Kurzevaluationen und summativer Beurteilung.</p><span>Öffnen →</span></a>
+    <a class="tile" href="klassenbildschirm/"><h2>Klassenbildschirm</h2><p>Timer, Arbeitsform, Zufallsauswahl, Gruppen und mehr – mit der aktuellen Lektion aus deiner Planung.</p><span>Öffnen →</span></a>
+  </div>
+  <section class="how">
+    <h2>So spielen die beiden zusammen</h2>
+    <ol>
+      <li>Im <b>Planungsassistenten</b> eine Planung erstellen oder anpassen. Sie wird automatisch gespeichert.</li>
+      <li>Den <b>Klassenbildschirm</b> im gleichen Browser öffnen. Das Element «Lektion» zeigt die letzte und die heutige Lektion.</li>
+      <li>Mit «Aufbauen» stellt der Klassenbildschirm die geplanten Elemente bereit, ▶ startet den Timer einer Phase.</li>
+    </ol>
+  </section>
+  <footer>Daten werden nur lokal im Browser gespeichert. Für einen Gerätewechsel im Planungsassistenten unter «Schuljahr einrichten» → «Alles sichern» eine Sicherung erstellen.</footer>
+</main>
+</body>
+</html>

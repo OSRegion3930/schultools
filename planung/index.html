@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planungsassistent</title>
+<meta name="theme-color" content="#c42a1f">
+<meta name="claude:search" content="Planungsassistent für Lehrpersonen: Schuljahr mit Ferienplan, Stundenplan und Planungshilfe einmal einrichten, Lehrmittelkapitel hochladen und eine mittelfristige Unterrichtsplanung mit Lehrplan-21-Bezug, Lernzielen, Lektionen, formativen Kurzevaluationen und summativen Varianten erstellen lassen. Zeigt die Planung als Dokument mit Terminen und ein Jahresband. Ähnlich einem KI-Unterrichtsplaner oder einer Grobplanung.">
+<link rel="stylesheet" href="../fonts/barlow.css">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+/* VOICE: ruhig und praktisch, wie ein gut geführtes Planungsheft einer erfahrenen Lehrperson
+   IDEA: das Planungsdokument der Lehrperson – Kopf, Lernziele, Lektionsfolge mit Daten, Beurteilung
+   PICTURE: die fertige Planung mit hängenden Lektionsdaten und eingeschobenen Ferienbändern; dazu das Jahresband
+   COLOUR and TYPE: Papierweiss, Tinte, LP21-Rot als Akzent, Grün für «stimmig», Ferien in warmem Grau; Barlow + Barlow Semi Condensed
+   LAYOUT: Kopfzeile mit Einheit und Ansichten; jede Ansicht eine ruhige Spalte bis 1000px, das Jahresband volle Breite */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ee,#121417);--paper:light-dark(#fff,#1b1e23);--ink:light-dark(#1d1d1b,#ecebe6);--mute:light-dark(#66655f,#a3a29b);--line:light-dark(#d8d6cc,#343840);--soft:light-dark(#f7f6f1,#22262c);--red:light-dark(#c42a1f,#ff7a6e);--btn:#c42a1f;--ga:light-dark(#e9e8de,#2d302c);--fer:light-dark(#ebe4d6,#2f2b24);--ok:light-dark(#2e7d32,#7cc47f);--warn:light-dark(#b4530a,#f2a65a);--gap:light-dark(#c62828,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.appbar{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px max(3vw,14px)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand b{font:600 18px/1.1 "Barlow Semi Condensed",sans-serif}.brand small{display:block;color:var(--mute);font-size:13px}
+.unit{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.unit select{min-height:40px;max-width:300px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.btn{min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}
+.btn.pri{background:var(--btn);border-color:var(--btn);color:#fff}
+.btn.sm{min-height:34px;padding:3px 10px;font-size:14px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mute)}.btn.ghost:hover{color:var(--ink)}
+.tabs{display:flex;gap:2px;padding:0 max(3vw,14px);overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px 12px;border-bottom:3px solid transparent;font-weight:500;color:var(--mute);white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.status{font-size:13px;color:var(--mute);padding:0 max(3vw,14px) 6px}
+main{padding:22px max(3vw,14px) 60px;max-width:1240px;margin:0 auto}
+.view[hidden]{display:none}
+.col{max-width:1000px;margin:0 auto;display:grid;gap:18px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card>h2{font-size:22px;margin-bottom:4px}
+.hint{color:var(--mute);font-size:14px;margin:2px 0 12px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:500}
+.inp,.f input,.f select,.f textarea{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--soft);font-size:16px;font-weight:400}
+.f textarea{min-height:80px;resize:vertical;line-height:1.4}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.4);display:grid;place-items:center;z-index:50;padding:16px}.modal[hidden]{display:none}
+.modal .box{background:var(--paper);border-radius:12px;padding:22px;max-width:440px;width:100%}.modal p{margin:8px 0 18px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.modal .box.ki{max-width:720px;max-height:92vh;overflow:auto;display:grid;gap:6px}.box.ki textarea{font-size:14px;line-height:1.4;resize:vertical}
+.kist{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px}.kist b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--btn);color:#fff;font-size:13px}
+.kicb{display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}.kicb input{width:18px;height:18px;accent-color:var(--btn)}
+.warnline{color:var(--gap);font-size:14px;margin:4px 0 0}
+</style>
+<header class="appbar">
+  <div class="bar">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="4" width="24" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11h14M9 16h14M9 21h9" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="23" r="5" fill="var(--btn)"/></svg>
+      <div><b>Planungsassistent</b><small>Mittelfristige Planung · Lehrplan 21 Wallis</small></div>
+    </div>
+    <div class="unit">
+      <label for="planSel" style="position:absolute;left:-9999px">Planung wählen</label>
+      <select id="planSel"></select>
+      <button class="btn pri" data-a="tab" data-v="neu">+ Neues Thema</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="plan" aria-selected="true">Planung</button>
+    <button role="tab" data-tab="neu" aria-selected="false">Neues Thema</button>
+    <button role="tab" data-tab="jahr" aria-selected="false">Jahresband</button>
+    <button role="tab" data-tab="setup" aria-selected="false">Schuljahr einrichten</button>
+  </nav>
+  <div class="status" id="status">Wird geladen …</div>
+</header>
+
+<style>
+/* Planung – Dokument */
+.doc{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:clamp(18px,3vw,34px);box-shadow:0 12px 32px rgb(0 0 0/.06)}
+.dh{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.dh h2{font-size:clamp(26px,3.4vw,40px)}
+.dh .meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}.dh .meta b{color:var(--ink);font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
+.tools .sp{margin-left:auto}
+.note{font-size:14px;color:var(--mute);background:var(--soft);border-left:4px solid var(--red);border-radius:6px;padding:8px 12px;margin:14px 0 0}
+.ampel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 4px;padding:10px 14px;border-radius:8px;background:var(--soft);font-size:15px}
+.ampel b{margin-right:4px}
+.zc{display:inline-flex;align-items:center;gap:4px;font:600 13px/1 Barlow,sans-serif;padding:5px 8px;border-radius:14px;border:1px solid var(--ok);color:var(--ok)}
+.zc.bad{border-color:var(--gap);color:var(--gap)}
+.sec{margin-top:26px}
+.sec>h3{font-size:20px;margin-bottom:8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sec>h3 small{font:400 14px Barlow,sans-serif;color:var(--mute)}
+[contenteditable]{border-radius:3px;outline:none}
+[contenteditable]:hover{background:var(--soft)}[contenteditable]:focus{background:var(--soft);box-shadow:0 0 0 2px var(--line)}
+.lp{width:100%;border-collapse:collapse;font-size:14px}
+.lp td,.lp th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.lp th{font-size:12.5px;color:var(--mute);font-weight:600}
+.code{display:inline-block;font:500 12.5px/1 Barlow,sans-serif;padding:3px 6px;border-radius:3px;background:var(--ga);margin:1px 3px 1px 0;white-space:nowrap}
+.ga{font-size:12.5px;color:var(--mute)}
+.zl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.zl li{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;align-items:start}
+.zl .zn{font:600 16px/1.4 "Barlow Semi Condensed",sans-serif;color:var(--red)}
+.zl .nv{font-size:12.5px;color:var(--mute);margin-left:6px}
+.les{border-top:1px solid var(--line)}
+.lr{display:grid;grid-template-columns:118px minmax(0,1fr) minmax(0,300px);gap:6px 18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.lr .when b{display:block;font:600 20px/1.1 "Barlow Semi Condensed",sans-serif}
+.lr .when span{display:block;font-size:13px;color:var(--mute)}
+.lr .typ{display:inline-block;font-size:12px;font-weight:600;color:var(--red);margin-top:6px}
+.lr h4{margin:0 0 4px;font:600 17px/1.3 Barlow,sans-serif}
+.lr ol{margin:4px 0 0;padding:0;list-style:none;font-size:14.5px}
+.lr ol li{display:grid;grid-template-columns:122px minmax(0,1fr);gap:8px;padding:2px 0}
+.lr ol li i{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.lr .ref{font-size:13.5px;color:var(--mute);margin-top:6px}
+.fo{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:14px;align-self:start}
+.fo b{display:block;font-size:12.5px;color:var(--ok);text-transform:none;margin-bottom:2px}
+.fo .df{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.fo .df b{color:var(--mute)}
+.lr .act{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lr .act .chips{display:flex;gap:4px;flex-wrap:wrap;margin-right:auto}
+.zb{font:600 11.5px/1 Barlow,sans-serif;padding:4px 6px;border-radius:3px;border:1px solid var(--red);color:var(--red)}
+.regen{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}.regen[hidden]{display:none}.regen input{flex:1 1 240px}
+.lr.busy{opacity:.6}
+.kbc{white-space:normal}
+.kbt{display:inline-block;font:500 11.5px/1.5 Barlow,sans-serif;padding:0 7px;border-radius:10px;background:light-dark(#e3efe8,#1c3329);color:light-dark(#1f5a45,#9fd3b8);margin:0 0 0 4px;white-space:nowrap}
+.kbe{border:0;background:none;color:var(--mute);font-size:13px;min-width:26px;min-height:26px;border-radius:6px;cursor:pointer}.kbe:hover{background:var(--soft);color:var(--ink)}
+.kbp{position:absolute;z-index:40;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0/.18);padding:10px 12px;width:min(340px,92vw)}
+.kbp b{display:block;font-size:14px;margin-bottom:6px}.kbp div{display:flex;flex-wrap:wrap;gap:5px}
+.kbp .chip{min-height:32px;padding:2px 10px;border-radius:16px;border:1px solid var(--line);background:var(--paper);font-size:13px}
+.kbp .chip[aria-pressed=true]{background:#1f5a45;border-color:#1f5a45;color:#fff}
+@media print{.kbe,.kbp{display:none!important}}
+.fer{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--fer);font-size:14px;font-weight:500;border-bottom:1px solid var(--line)}
+.lr.sum{background:light-dark(#fbf3f2,#2a1c1b)}
+.sv{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.sc{border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-size:14px;background:var(--paper)}
+.sc.on{border:2px solid var(--red)}
+.sc h4{margin:0 0 2px;font:600 16px/1.3 Barlow,sans-serif}
+.sc table{width:100%;border-collapse:collapse;margin:8px 0}
+.sc td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}.sc td.n{text-align:right;white-space:nowrap}
+.sc .pick{display:flex;gap:8px;align-items:center;font-weight:500;min-height:36px}
+.sc .pick input{width:18px;height:18px;accent-color:var(--btn)}
+.empty{padding:40px 20px;text-align:center;color:var(--mute)}
+@media(max-width:760px){.lr{grid-template-columns:1fr}.lr .act,.regen{grid-column:auto}.lr ol li{grid-template-columns:1fr;gap:0}}
+@media print{
+  @page{size:A4;margin:12mm}:root{color-scheme:light}body{background:#fff}
+  .appbar,.tools,.lr .act,.regen,.toast,.modal,.view:not(#v-plan){display:none!important}
+  main{padding:0;max-width:none}.doc{border:0;box-shadow:none;padding:0}
+  .lr{break-inside:avoid;grid-template-columns:90px minmax(0,1fr) 220px;font-size:12px}.sc{break-inside:avoid}
+}
+</style>
+<main>
+<section class="view" id="v-plan" role="tabpanel"><div id="plan"></div></section>
+
+<style>
+/* Neues Thema */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px}
+.th{border:1px solid var(--line);border-radius:9px;padding:10px 12px;text-align:left;background:var(--paper);display:grid;gap:2px;min-height:64px}
+.th[aria-pressed=true]{border:2px solid var(--red);background:var(--soft)}
+.th b{font-weight:600}.th span{font-size:13px;color:var(--mute)}
+.hbox{background:var(--soft);border-radius:8px;padding:10px 14px;font-size:14px;margin-top:12px}
+.hbox ul{margin:4px 0;padding-left:18px}
+.drop{display:block;cursor:pointer;border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--mute);background:var(--soft)}
+.drop.over{border-color:var(--red);color:var(--ink)}
+.flist{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.flist li{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:7px;padding:6px 10px;font-size:14px}
+.flist li span{margin-left:auto;color:var(--mute);white-space:nowrap}
+.slots{font-size:14px;color:var(--mute);margin-top:8px}
+.slots b{color:var(--ink)}
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.prog{margin-top:12px;font-size:15px}
+.prog .barp{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:6px}
+.prog .barp i{display:block;height:100%;background:var(--btn);width:0;transition:width .4s}
+</style>
+<section class="view" id="v-neu" role="tabpanel" hidden><div class="col" id="neu"></div></section>
+
+<style>
+/* Jahresband */
+.yb{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.ybi{min-width:760px}
+.ym,.yr{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:center}
+.ym .tr,.yr .tr{position:relative;height:100%}
+.ym{height:26px;font-size:12.5px;color:var(--mute)}
+.ym .tr span{position:absolute;top:4px;border-left:1px solid var(--line);padding-left:4px}
+.yr{min-height:58px;border-top:1px solid var(--line)}
+.yr .lab{font-weight:600;font-size:14px;padding-right:8px}.yr .lab small{display:block;font-weight:400;color:var(--mute)}
+.yr .tr{height:54px}
+.yf{position:absolute;top:0;bottom:0;background:var(--fer)}
+.yp{position:absolute;top:10px;height:34px;border-radius:6px;background:var(--btn);color:#fff;font-size:12.5px;font-weight:500;padding:0 8px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;border:0;text-align:left}
+.yp.bsp{background:light-dark(#8a2a22,#a8453c)}
+.ylg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.ylg i{display:inline-block;width:16px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style>
+<section class="view" id="v-jahr" role="tabpanel" hidden><div id="jahr"></div></section>
+
+<style>
+/* Setup */
+.sp{width:100%;border-collapse:collapse;font-size:15px}
+.sp th,.sp td{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.sp th{font-size:13px;color:var(--mute);font-weight:600}
+.sp td.d input{width:56px;text-align:center}
+.sp input,.sp select{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--soft)}
+.fl{list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:14.5px}
+.fl li{display:flex;gap:10px;flex-wrap:wrap}.fl li b{min-width:150px;font-weight:600}
+.xrow{display:grid;grid-template-columns:150px 150px minmax(0,1fr) auto;gap:6px;margin-top:6px}
+@media(max-width:600px){.xrow{grid-template-columns:1fr 1fr}.xrow input:nth-child(3){grid-column:1/-1}}
+details.hx{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:8px;background:var(--soft)}
+details.hx summary{cursor:pointer;font-weight:600;min-height:32px}
+.ht{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}.ht td{border-top:1px solid var(--line);padding:5px;vertical-align:top}
+</style>
+<section class="view" id="v-setup" role="tabpanel" hidden><div class="col" id="setup"></div></section>
+</main>
+
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mT"><h3 id="mT"></h3><p id="mP"></p><div class="row"><button class="btn" id="mNo">Abbrechen</button><button class="btn pri" id="mYes">OK</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="kiDlg" hidden><div class="box ki" role="dialog" aria-modal="true" aria-labelledby="kiT"><h3 id="kiT"></h3>
+  <p class="hint" id="kiH"></p>
+  <label class="kicb" id="kiOmitL"><input type="checkbox" id="kiOmit"> Lehrmittel-Text weglassen – ich hänge die Datei im KI-Chat selbst an</label>
+  <div class="kist"><b>1</b>Auftrag kopieren und in den KI-Chat einfügen</div>
+  <textarea id="kiP" class="inp" rows="5" readonly aria-label="Auftrag für die KI"></textarea>
+  <div class="row" style="justify-content:flex-start;align-items:center;margin-top:6px"><button class="btn pri" id="kiCopy">Auftrag kopieren</button><span class="ga" id="kiLen"></span></div>
+  <div class="kist"><b>2</b>Antwort der KI vollständig hier einfügen</div>
+  <textarea id="kiA" class="inp" rows="6" placeholder="{ … }" aria-label="Antwort der KI"></textarea>
+  <p class="warnline" id="kiErr" hidden></p>
+  <div class="row" style="margin-top:10px"><button class="btn" id="kiNo">Abbrechen</button><button class="btn pri" id="kiOk">Übernehmen</button></div></div></div>
+<input type="file" id="restIn" accept=".json,application/json" hidden>
+<div id="kbp" class="kbp" hidden role="dialog" aria-label="Klassenbildschirm-Elemente"></div>
+<input type="file" id="hilfeIn" accept=".pdf,.txt" hidden>
+
+<script src="hilfen.js"></script>
+<script src="beispiel.js"></script>
+<script>
+{
+/* ================= Grundlagen ================= */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const KLASSEN = ['1H','2H','3H','4H','5H','6H','7H','8H','9OS','10OS','11OS'];
+const zykOf = k => { const i = KLASSEN.indexOf(k); return i < 0 ? null : i < 4 ? 1 : i < 8 ? 2 : 3; };
+const TAGE = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const KEY = 'planassist.v1';
+const dt = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtS = s => { const d = dt(s); return `${TAGE[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
+const fmtL = s => { const d = dt(s); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
+const todayIso = () => iso(new Date());
+
+/* Schul- und Ferienpläne Visp (vispschulen.ch/ferienplaene) */
+const KAL = {
+  '2026-27': {start:'2026-08-17', ende:'2027-06-29', frei:[
+    ['2026-10-10','2026-10-25','Herbstferien'],['2026-12-19','2027-01-03','Weihnachtsferien'],['2027-02-20','2027-03-07','Sportferien'],
+    ['2027-03-26','2027-03-29','Osterferien'],['2027-05-01','2027-05-09','Maiferien'],
+    ['2026-12-08','2026-12-08','Maria Empfängnis'],['2027-03-19','2027-03-19','St. Josefstag'],['2027-05-17','2027-05-17','Pfingstmontag'],['2027-05-27','2027-05-27','Fronleichnam']]},
+  '2027-28': {start:'2027-08-16', ende:'2028-06-30', frei:[
+    ['2027-10-09','2027-10-24','Herbstferien'],['2027-12-24','2028-01-09','Weihnachtsferien'],['2028-02-26','2028-03-12','Sportferien'],
+    ['2028-04-14','2028-04-17','Osterferien'],['2028-05-06','2028-05-14','Maiferien'],
+    ['2027-11-01','2027-11-01','Allerheiligen'],['2027-12-08','2027-12-08','Maria Empfängnis'],['2028-05-25','2028-05-25','Auffahrt'],['2028-06-05','2028-06-05','Pfingstmontag'],['2028-06-15','2028-06-15','Fronleichnam']]}
+};
+const FERIENTEXT = {
+  '2026-27':[['Schulbeginn','Mo 17.8.2026'],['Herbstferien','Fr 9.10. abends – Mo 26.10.2026'],['Weihnachtsferien','Fr 18.12.2026 abends – Mo 4.1.2027'],['Sportferien','Fr 19.2. abends – Mo 8.3.2027'],['Osterferien','Do 25.3. abends – Di 30.3.2027'],['Maiferien','Fr 30.4. abends – Mo 10.5.2027'],['Feiertage','8.12.2026, 19.3., 27.5.2027; Pfingstmontag 17.5.2027'],['Schulschluss','Di 29.6.2027 abends']],
+  '2027-28':[['Schulbeginn','Mo 16.8.2027'],['Herbstferien','Fr 8.10. abends – Mo 25.10.2027'],['Weihnachtsferien','Do 23.12.2027 abends – Mo 10.1.2028'],['Sportferien','Fr 25.2. abends – Mo 13.3.2028'],['Osterferien','Do 13.4. abends – Di 18.4.2028'],['Maiferien','Fr 5.5. abends – Mo 15.5.2028'],['Feiertage','1.11., 8.12.2027; 25.5., 15.6.2028; Pfingstmontag 5.6.2028'],['Schulschluss','Fr 30.6.2028 abends']]
+};
+const FAECHER = ['Geo/Gesch','Geografie','Geschichte','Projekt','Deutsch','Mathematik','Französisch','Englisch','Natur und Technik','Natur, Mensch, Gesellschaft','Wirtschaft, Arbeit, Haushalt','Ethik, Religionen, Gemeinschaft','Bildnerisches Gestalten','Textiles und Technisches Gestalten','Musik','Bewegung und Sport','Medien und Informatik','Berufliche Orientierung'];
+const LPMAP = {'Geo/Gesch':'Geografie, Geschichte','Geografie':'Geografie, Geschichte','Geschichte':'Geografie, Geschichte','Französisch':'Französisch 1. Fremdsprache','Englisch':'Englisch 2. Fremdsprache'};
+const lpFach = f => LPMAP[f] || f;
+const PHASEN = ['Ankommen','Vorwissen','Informieren','Verarbeiten','Auswerten'];
+/* Klassenbildschirm-Elemente (Schlüssel = Widget-Typen des Klassenbildschirms) */
+const KB = [['timer','Timer'],['work:Ruhe','Ruhe'],['work:Flüstern','Flüstern'],['work:Allein','Allein'],['work:Partner','Partner'],['work:Gruppe','Gruppe'],['work:Plenum','Plenum'],['pick','Zufallsname'],['groups','Gruppen'],['wheel','Glücksrad'],['dice','Würfel'],['traffic','Ampel'],['noise','Lärmpegel'],['qr','QR-Code'],['draw','Zeichnen'],['stop','Stoppuhr']];
+const KBL = Object.fromEntries(KB);
+function suggestKb(a){
+  const t = String(a.text || '').toLowerCase(), ph = a.phase, min = +a.min || 0, k = [];
+  if (min && (ph === 'Verarbeiten' || (ph !== 'Informieren' && min >= 10))) k.push('timer');
+  let w = '';
+  if (/gruppe|galerierundgang/.test(t)) w = 'Gruppe';
+  else if (/zu zweit|partner|gegenseitig|tauschen/.test(t)) w = 'Partner';
+  else if (/plenum|blitzlicht|vorlesen|positionslinie|diskussion|besprechen/.test(t)) w = 'Plenum';
+  else if (ph === 'Informieren' && /lesen/.test(t)) w = 'Ruhe';
+  else if (ph === 'Verarbeiten' || /ausfüllen|notier|selbsteinschätzung/.test(t)) w = 'Allein';
+  if (w) k.push('work:' + w);
+  if (w === 'Gruppe' && !/galerierundgang/.test(t)) k.push('groups');
+  if (w === 'Plenum' && (ph === 'Auswerten' || ph === 'Vorwissen')) k.push('pick');
+  if (/webplattform|film|google|online|teams|kursnotizbuch|link/.test(t)) k.push('qr');
+  if (/ampel|selbsteinschätzung/.test(t)) k.push('traffic');
+  if (/skizze|wandtafel|zeichn/.test(t)) k.push('draw');
+  if (/aufnehm/.test(t)) k.push('noise');
+  return [...new Set(k)];
+}
+const ensureKb = p => (p.lektionen || []).forEach(l => (l.ablauf || []).forEach(a => { if (!Array.isArray(a.kb)) a.kb = suggestKb(a); }));
+
+/* ================= Zustand ================= */
+const SP0 = () => [
+  {id:'sp-bsp', fach:'Geo/Gesch', klasse:'11OS', gruppe:'Beispielklasse', tage:{1:1, 2:1, 3:1}, beispiel:true}];
+const SETUP0 = () => ({sj:'2026-27', stundenplan:SP0(), extra:[], profile:{}, hilfeText:{}});
+const migrate = () => {
+  S.plans = S.plans.map(p => p.beispiel ? structuredClone(BEISPIEL) : p); };
+let S = {setup:SETUP0(), plans:[], active:null, t:0};
+let touched = false, tab = 'plan', dbCol = null, dbState = 'off';
+const plan = () => S.plans.find(p => p.id === S.active) || S.plans[0];
+function loadLocal(){
+  try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.setup) { S = Object.assign(S, d); touched = true; } } } catch (e) {}
+  if (!S.plans.length) S.plans = [structuredClone(BEISPIEL)];
+  migrate();
+  S.plans.forEach(ensureKb);
+  if (!S.active || !plan()) S.active = S.plans[0].id;
+}
+let saveT = null; const dirty = new Set(); let setupDirty = false;
+function markDirty(p, setup){
+  touched = true;
+  if (p) { p.t = Date.now(); delete p.beispiel; dirty.add(p.id); }
+  if (setup) { S.t = Date.now(); setupDirty = true; S.setup.stundenplan.forEach(e => delete e.beispiel); }
+  clearTimeout(saveT); saveT = setTimeout(saveAll, 500);
+}
+const queues = {};
+function dbWrite(k, data){ queues[k] = (queues[k] || Promise.resolve()).then(() => dbCol.doc(k).set(data)).catch(() => setStatus('Speichern im Konto fehlgeschlagen – im Browser gesichert.')); }
+function dbDel(k){ if (dbCol) queues[k] = (queues[k] || Promise.resolve()).then(() => dbCol.doc(k).delete()).catch(() => {}); }
+function saveAll(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('planassist-lektionen', JSON.stringify(kbData())); } catch (e) {}
+  if (dbCol) {
+    dirty.forEach(id => { const p = S.plans.find(x => x.id === id); if (p) dbWrite('plan_' + id, {kind:'plan', t:p.t, json:JSON.stringify(p)}); });
+    if (setupDirty) dbWrite('setup', {kind:'setup', t:S.t, json:JSON.stringify(S.setup)});
+    dbWrite('meta', {kind:'meta', active:S.active || ''});
+  }
+  dirty.clear(); setupDirty = false;
+}
+async function initDb(){
+  try {
+    if (typeof claude === 'undefined' || !claude.use) return setStatus();
+    const db = await claude.use('db'); const user = db && await claude.use('user');
+    if (!db || !user) return setStatus();
+    const id = await user.id(); if (!id) return setStatus();
+    const col = db.collection('data/users/' + id);
+    const snap = await Promise.race([col.get(), new Promise(r => setTimeout(() => r(null), 10000))]);
+    if (!snap) return setStatus();
+    const docs = (snap.docs || []).map(d => d.data());
+    dbCol = col; dbState = 'on';
+    if (docs.length) {
+      if (!touched && docs.some(d => d.kind === 'plan')) S.plans = [];
+      for (const d of docs) {
+        if (d.kind === 'plan') { const p = JSON.parse(d.json); const i = S.plans.findIndex(x => x.id === p.id); if (i < 0) S.plans.push(p); else if ((S.plans[i].t || 0) <= (p.t || 0)) S.plans[i] = p; }
+        if (d.kind === 'setup' && (!touched || (d.t || 0) >= (S.t || 0))) { S.setup = JSON.parse(d.json); S.t = d.t; }
+        if (d.kind === 'meta' && d.active && S.plans.some(p => p.id === d.active)) S.active = d.active;
+      }
+      if (!S.plans.length) S.plans = [structuredClone(BEISPIEL)];
+      migrate();
+      S.plans.forEach(ensureKb);
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      renderAll();
+    } else if (touched && snap.metadata && snap.metadata.fromCache === false) { S.plans.forEach(p => { if (!p.beispiel) dirty.add(p.id); }); setupDirty = true; saveAll(); }
+  } catch (e) { dbCol = null; dbState = 'off'; }
+  setStatus();
+}
+function setStatus(m){ $('#status').textContent = m || (dbState === 'on' ? 'Gespeichert in deinem Claude-Konto (nur für dich). Hochgeladene Lehrmittelseiten werden nicht gespeichert.' : 'Gespeichert in diesem Browser. Hochgeladene Lehrmittelseiten werden nicht gespeichert.'); }
+
+/* ================= Lehrplan ================= */
+let LP = null; const LPI = new Map();
+fetch('lp21_vs.json').then(r => r.json()).then(d => {
+  LP = {quelle:d.quelle, faecher:d.faecher, k:d.k.map(a => ({code:a[0], fach:d.faecher[a[1]], text:a[4], stufen:a[5].map(s => ({id:s[0], z:s[1], ga:!!(s[2] & 1), text:s[3], inh:s[4]}))}))};
+  LP.k.forEach(k => LPI.set(k.code, k)); renderAll();
+}).catch(() => {});
+const stufe = key => { const i = key.lastIndexOf('.'); const k = LPI.get(key.slice(0, i)); const s = k && k.stufen.find(x => x.id === key.slice(i + 1)); return s ? {k, s} : null; };
+
+/* ================= Kalender ================= */
+const sjOf = s => Object.keys(KAL).find(k => s >= KAL[k].start && s <= KAL[k].ende) || S.setup.sj;
+function freiInfo(s){
+  const k = KAL[sjOf(s)]; if (!k) return null;
+  const f = [...k.frei, ...S.setup.extra.map(x => [x.von, x.bis || x.von, x.name || 'frei'])].find(r => s >= r[0] && s <= r[1]);
+  return f ? f[2] : null;
+}
+const entryOf = p => p && (S.setup.stundenplan.find(x => x.id === p.sp) || S.setup.stundenplan.find(x => x.fach === p.fach && x.klasse === p.klasse));
+const hilfenFor = e => e ? HILFEN.filter(h => h.klasse === e.klasse && (h.fach === e.fach || (e.fach === 'Geo/Gesch' && (h.fach === 'Geografie' || h.fach === 'Geschichte')))) : [];
+const gname = e => e.gruppe || e.klasse;
+function slots(e, start, n, ausfall = []){
+  const out = [];
+  if (!e || !Object.values(e.tage).some(v => +v > 0) || !start) return out;
+  let d = dt(start); const end = addD(dt(start), 400);
+  while (out.length < n && d < end) {
+    const s = iso(d), wd = d.getDay(), k = KAL[sjOf(s)];
+    const cnt = +(e.tage[wd] || 0);
+    if (cnt && k && s >= k.start && s <= k.ende && !freiInfo(s)) for (let i = 0; i < cnt && out.length < n; i++) if (!ausfall.includes(s + '#' + i)) out.push({d:s, i});
+    d = addD(d, 1);
+  }
+  return out;
+}
+function gapsBetween(a, b){
+  const names = new Set(); let d = addD(dt(a), 1); const end = dt(b);
+  while (d < end) { const f = freiInfo(iso(d)); if (f && d.getDay() > 0 && d.getDay() < 6) names.add(f); d = addD(d, 1); }
+  return [...names];
+}
+const nextLessonDay = e => { const s = slots(e, todayIso(), 1); return s[0] ? s[0].d : todayIso(); };
+
+/* ================= Planung anzeigen ================= */
+const kbChips = a => (a.kb || []).map(k => `<span class="kbt">${esc(KBL[k] || k)}</span>`).join('');
+const ed = (path, val, tag = 'span') => `<${tag} contenteditable="plaintext-only" spellcheck="true" data-p="${path}">${esc(val)}</${tag}>`;
+function analyse(p){
+  const sv = p.summativ[p.gewaehlt || 0];
+  return p.lernziele.map(z => ({z, geuebt:p.lektionen.some(l => l.typ !== 'Beurteilung' && l.ziele.includes(z.id)), beurteilt:!!(sv && sv.punkte.some(x => x.ziel === z.id && +x.punkte > 0))}));
+}
+function renderPlan(){
+  const p = plan(), host = $('#plan');
+  if (!p) { host.innerHTML = '<div class="empty">Noch keine Planung. <button class="btn pri" data-a="tab" data-v="neu">Neues Thema planen</button></div>'; return; }
+  const sl = slots(entryOf(p), p.start, p.lektionen.length, p.ausfall);
+  const an = analyse(p), ok = an.every(x => x.geuebt && x.beurteilt);
+  const h = p.hilfe ? HILFEN.find(x => x.klasse + '|' + x.fach + '|' + x.thema === p.hilfe) : null;
+  const zeit = sl.length ? `${fmtL(sl[0].d)} – ${fmtL(sl[sl.length - 1].d)}` : 'Stundenplan fehlt';
+  const lpRows = p.kompetenzen.flatMap(k => k.stufen.map((id, si) => { const f = stufe(k.code + '.' + id);
+    return `<tr><td><span class="code">${esc(k.code + '.' + id)}</span>${f && f.s.ga ? '<div class="ga">Grundanspruch</div>' : ''}</td><td>${f ? (si ? '' : esc(f.k.text.replace(/^Die Schülerinnen und Schüler /, 'Die SuS ')) + '<br>') + '<b>… ' + esc(f.s.text) + '</b>' : '<i>nicht im Lehrplan gefunden</i>'}</td><td>${p.lernziele.filter(z => z.lp.includes(k.code + '.' + id)).map(z => `<span class="zb">${esc(z.id)}</span>`).join(' ')}</td></tr>`; })).join('');
+  let rows = '';
+  p.lektionen.forEach((l, i) => {
+    const s = sl[i];
+    if (i && sl[i - 1] && s) { const g = gapsBetween(sl[i - 1].d, s.d); if (g.length) rows += `<div class="fer">⏸ ${esc(g.join(', '))}</div>`; }
+    const sum = l.typ === 'Beurteilung';
+    rows += `<div class="lr${sum ? ' sum' : ''}" id="L${i}">
+      <div class="when"><b>${s ? esc(fmtS(s.d)) : '–'}</b><span>Lektion ${i + 1}${s && s.i ? ' (2. Lektion)' : ''}</span><span class="typ">${esc(l.typ)}</span></div>
+      <div><h4>${ed(`lektionen.${i}.titel`, l.titel)}</h4>
+        <ol>${l.ablauf.map((a, j) => `<li><i>${esc(a.phase)}${a.min ? ' · ' + esc(a.min) + "'" : ''}</i><span>${ed(`lektionen.${i}.ablauf.${j}.text`, a.text)} <span class="kbc" id="kb-${i}-${j}">${kbChips(a)}</span><button class="kbe" data-a="kb" data-i="${i}" data-j="${j}" aria-label="Klassenbildschirm-Elemente wählen" title="Klassenbildschirm-Elemente">＋</button></span></li>`).join('')}</ol>
+        <div class="ref">Lehrmittel: ${ed(`lektionen.${i}.lehrmittel`, l.lehrmittel || '–')} · Material: ${ed(`lektionen.${i}.material`, l.material || '–')}</div></div>
+      <div class="fo">${l.formativ ? `<b>Formative Kurzevaluation · ${ed(`lektionen.${i}.formativ.form`, l.formativ.form)}</b>${ed(`lektionen.${i}.formativ.text`, l.formativ.text)}` : `<b style="color:var(--red)">Summative Beurteilung</b>Variante: ${esc(p.summativ[p.gewaehlt || 0]?.titel || '–')}`}
+        ${l.differenzierung ? `<div class="df"><b>Differenzierung</b>${ed(`lektionen.${i}.differenzierung`, l.differenzierung)}</div>` : ''}</div>
+      <div class="act"><span class="chips">${l.ziele.map(z => `<span class="zb">${esc(z)}</span>`).join('')}</span>
+        <button class="btn sm ghost" data-a="regen-open" data-i="${i}">Neu vorschlagen</button>
+        ${s ? `<button class="btn sm ghost" data-a="ausfall" data-i="${i}" title="Lektion fällt aus – alle folgenden rücken nach">Fällt aus</button>` : ''}</div>
+      <div class="regen" id="rg${i}" hidden><input class="inp" placeholder="Wunsch, z. B. mehr Gruppenarbeit, ausserschulischer Lernort …" aria-label="Wunsch für neuen Vorschlag"><button class="btn sm pri" data-a="regen" data-i="${i}">Vorschlagen</button></div></div>`;
+  });
+  const sv = p.summativ.map((v, i) => { const tot = v.punkte.reduce((a, x) => a + (+x.punkte || 0), 0);
+    return `<div class="sc${(p.gewaehlt || 0) === i ? ' on' : ''}"><label class="pick"><input type="radio" name="sv" data-a="pick" data-i="${i}" ${(p.gewaehlt || 0) === i ? 'checked' : ''}>${(p.gewaehlt || 0) === i ? 'Gewählt' : 'Diese Variante wählen'}</label>
+      <h4>${ed(`summativ.${i}.titel`, v.titel)}</h4><div class="ga">${esc(v.form)}${v.dauer ? ' · ' + esc(v.dauer) : ''}</div>
+      <p style="margin:6px 0">${ed(`summativ.${i}.beschreibung`, v.beschreibung)}</p>
+      <table><tbody>${v.punkte.map((x, j) => `<tr><td><span class="zb">${esc(x.ziel)}</span></td><td>${ed(`summativ.${i}.punkte.${j}.aufgabe`, x.aufgabe)}</td><td class="n">${esc(x.punkte)} P.</td></tr>`).join('')}<tr><td></td><td><b>Total</b></td><td class="n"><b>${tot} P.</b></td></tr></tbody></table>
+      ${v.kriterien && v.kriterien.length ? `<div class="ga">Kriterien: ${v.kriterien.map(esc).join(' · ')}</div>` : ''}</div>`; }).join('');
+  host.innerHTML = `<article class="doc">
+    <div class="dh"><h2>${ed('titel', p.titel)}</h2><div class="meta"><span>Fach: <b>${esc(p.fach)}</b></span><span>Klasse: <b>${esc(p.gruppe ? p.gruppe + ' (' + p.klasse + ')' : p.klasse)}</b></span><span>Zeitraum: <b>${esc(zeit)}</b></span><span>Lektionen: <b>${p.lektionen.length}</b></span></div></div>
+    <div class="tools"><label class="ga" for="stDate">Start</label><input id="stDate" class="inp" type="date" value="${esc(p.start)}" style="width:auto;min-height:36px" data-a2="start">
+      ${p.ausfall.length ? `<button class="btn sm ghost" data-a="reset-ausfall">${p.ausfall.length} Ausfall zurücksetzen</button>` : ''}
+      <span class="sp"></span><button class="btn sm" data-a="kbexport" title="Alle Planungen als Datei für den Klassenbildschirm">Für Klassenbildschirm</button><button class="btn sm" data-a="print">Drucken / als HTML</button><button class="btn sm" data-a="export">Exportieren</button><button class="btn sm ghost" data-a="del-plan">Löschen</button></div>
+    ${p.beispiel ? '<p class="note">Beispiel: Planung zum Schülerdossier «System Erde» (Kapitel 1–11, Aufgaben 1–48) nach der Planungshilfe 11OS mit 18 Lektionen. Jede Lektion verweist auf Dossier-Kapitel, Seiten und Aufgaben. Alle Texte lassen sich direkt anklicken und ändern.</p>' : ''}
+    ${!sl.length ? '<p class="note">Für dieses Fach und diese Klasse fehlt der Stundenplan – unter «Schuljahr einrichten» ergänzen, dann erscheinen die Daten.</p>' : ''}
+    <div class="ampel"><b>${ok ? '✓ Stimmig:' : 'Prüfen:'}</b>${an.map(x => `<span class="zc${x.geuebt && x.beurteilt ? '' : ' bad'}" title="${x.geuebt ? 'geübt' : 'nicht geübt'} · ${x.beurteilt ? 'beurteilt' : 'nicht beurteilt'}">${esc(x.z.id)} ${x.geuebt && x.beurteilt ? '✓' : !x.geuebt ? 'nicht geübt' : 'nicht beurteilt'}</span>`).join('')}<span class="ga">Jedes Lernziel wird geübt und in der gewählten Variante beurteilt.</span></div>
+    <div class="sec"><h3>Lehrplanbezug ${h ? '<small>gemäss Planungshilfe</small>' : ''}</h3>
+      ${h ? `<p class="ga" style="margin:0 0 8px">Verbindliche Inhalte: ${h.inhalte.map(esc).join(' · ')}${h.mia ? `<br>MIA: ${esc(h.mia)}` : ''}${h.orte ? `<br>Ausserschulischer Lernort: ${esc(h.orte)}` : ''}${h.w2030 ? `<br>Wallis 2030: ${h.w2030.map(esc).join(', ')}` : ''}</p>` : ''}
+      <div class="scroll"><table class="lp"><thead><tr><th>Stufe</th><th>Kompetenz / Kompetenzstufe</th><th>Ziele</th></tr></thead><tbody>${lpRows}</tbody></table></div></div>
+    <div class="sec"><h3>Lernziele</h3><ul class="zl">${p.lernziele.map((z, i) => `<li><span class="zn">${esc(z.id)}</span><span>${ed(`lernziele.${i}.text`, z.text)}<span class="nv">${z.niveau === 'erweitert' ? 'erweitertes Niveau' : 'für alle'} · ${z.lp.map(esc).join(', ')}</span></span></li>`).join('')}</ul>
+      <p class="ga" style="margin-top:10px">Lebensweltbezug: ${ed('lebenswelt', p.lebenswelt)}</p></div>
+    <div class="sec"><h3>Lektionen <small>Ablauf nach AVIVA · Aufgabenfunktion nach LUKAS · <span class="kbt" style="margin:0">grün</span> = Elemente des Klassenbildschirms</small></h3><div class="les">${rows}</div></div>
+    <div class="sec"><h3>Summative Beurteilung <small>Varianten – eine wählen</small><button class="btn sm ghost" data-a="regen-sum">Neue Varianten vorschlagen</button></h3><div class="sv" id="svb">${sv}</div></div>
+    ${p.hinweise ? `<div class="sec"><h3>Hinweise</h3><p style="margin:0">${ed('hinweise', p.hinweise)}</p></div>` : ''}
+    <p class="ga" style="margin-top:20px">Quellen: ${p.quellen.map(esc).join(', ') || '–'}. ${LP ? 'Lehrplan: ' + esc(LP.quelle) + '.' : ''} Entwurf mit KI erstellt – von der Lehrperson geprüft und angepasst.</p>
+  </article>`;
+}
+
+/* ================= Neues Thema ================= */
+const N = {eintrag:null, hilfe:null, thema:'', n:12, start:'', wunsch:'', seiten:'', files:[], busy:false, ctl:null, prog:''};
+let sampleFn = null, sampleLim = null;
+function renderNeu(){
+  const sp = S.setup.stundenplan;
+  if (!N.eintrag || !sp.some(e => e.id === N.eintrag)) N.eintrag = sp[0] ? sp[0].id : null;
+  const e = sp.find(x => x.id === N.eintrag);
+  const hs = hilfenFor(e);
+  if (e && !N.start) N.start = nextLessonDay(e);
+  const sl = e ? slots(e, N.start, +N.n || 0) : [];
+  const hk = h => h.klasse + '|' + h.fach + '|' + h.thema;
+  const H = N.hilfe ? HILFEN.find(h => hk(h) === N.hilfe) : null;
+  const gaps = sl.length > 1 ? gapsBetween(sl[0].d, sl[sl.length - 1].d) : [];
+  $('#neu').innerHTML = `
+  <section class="card"><h2>1 · Fach und Thema</h2><p class="hint">Aus deinem Stundenplan. Themen und Lektionen stammen aus der Planungshilfe der Fachberatung.</p>
+    ${sp.length ? `<div class="fgrid"><label class="f">Fach und Klasse<select id="nE">${sp.map(x => `<option value="${esc(x.id)}"${x.id === N.eintrag ? ' selected' : ''}>${esc(x.fach)} · ${esc(gname(x))}</option>`).join('')}</select></label></div>` : '<p>Bitte zuerst unter «Schuljahr einrichten» den Stundenplan erfassen.</p>'}
+    ${hs.length ? `<div class="themes">${hs.map(h => `<button class="th" data-a="hilfe" data-k="${esc(hk(h))}" aria-pressed="${N.hilfe === hk(h)}"><b>${esc(h.thema)}</b><span>${hs.some(x => x.fach !== h.fach) ? esc(h.fach) + ' · ' : ''}${h.n} Lektionen · ${esc(h.lm)}</span></button>`).join('')}<button class="th" data-a="hilfe" data-k="" aria-pressed="${!N.hilfe}"><b>Anderes Thema</b><span>frei eingeben</span></button></div>` : (e ? `<p class="hint">Für ${esc(e.fach)} ${esc(e.klasse)} ist keine strukturierte Planungshilfe hinterlegt${S.setup.hilfeText[e.fach] ? ' – der eingefügte Text der Planungshilfe wird verwendet' : ''}.</p>` : '')}
+    ${H ? `<div class="hbox"><b>Verbindliche Inhalte</b><ul>${H.inhalte.map(x => `<li>${esc(x)}</li>`).join('')}</ul>LP21: ${H.lp.map(c => `<span class="code">${esc(c)}</span>`).join('')}${H.mia ? `<br>MIA: ${esc(H.mia)}` : ''}${H.orte ? `<br>Lernort: ${esc(H.orte)}` : ''}</div>`
+      : (e ? `<div class="fgrid" style="margin-top:12px"><label class="f">Thema<input id="nT" value="${esc(N.thema)}" placeholder="z. B. Brüche, Kurzgeschichten, Wasser"></label></div>` : '')}</section>
+  <section class="card"><h2>2 · Zeitraum</h2><p class="hint">Daten werden aus Stundenplan und Ferienplan berechnet.</p>
+    <div class="fgrid"><label class="f">Erste Lektion<input id="nS" type="date" value="${esc(N.start)}"></label><label class="f">Anzahl Lektionen<input id="nN" type="number" min="2" max="40" value="${esc(N.n)}"></label></div>
+    <p class="slots">${sl.length ? `<b>${sl.length} Lektionen: ${esc(fmtS(sl[0].d))} ${esc(fmtL(sl[0].d).slice(-4))} – ${esc(fmtS(sl[sl.length - 1].d))} ${esc(fmtL(sl[sl.length - 1].d).slice(-4))}</b>${gaps.length ? ` · dazwischen ${esc(gaps.join(', '))}` : ''}` : 'Keine Lektionen im Stundenplan für dieses Fach.'}</p></section>
+  <section class="card"><h2>3 · Lehrmittel hochladen</h2><p class="hint">Kapitel als PDF oder Fotos der Seiten, gern mit Lehrerkommentar. Die Dateien bleiben nur für diese Planung im Browser und werden nicht gespeichert.</p>
+    <label class="drop" id="drop" for="fileIn">Dateien hierher ziehen oder <u>auswählen</u> (PDF, JPG, PNG)</label>
+    <input type="file" id="fileIn" accept=".pdf,image/jpeg,image/png,image/webp,.txt" multiple hidden>
+    <ul class="flist">${N.files.map((f, i) => `<li>${esc(f.name)}<span>${f.status}</span><button class="btn sm ghost" data-a="rmf" data-i="${i}" aria-label="entfernen">✕</button></li>`).join('')}</ul>
+    <div class="fgrid" style="margin-top:12px"><label class="f">Seitenangabe im Lehrmittel<input id="nP" value="${esc(N.seiten)}" placeholder="z. B. Themenbuch S. 48–63, Arbeitsheft S. 6–23"></label></div></section>
+  <section class="card"><h2>4 · Wünsche (optional)</h2>
+    <label class="f">Was soll die Planung berücksichtigen?<textarea id="nW" rows="2" placeholder="z. B. Exkursion ins WNF, Lernkontrolle vor den Sportferien, viel Gruppenarbeit">${esc(N.wunsch)}</textarea></label>
+    <div class="go" style="margin-top:14px"><button class="btn pri" data-a="gen" ${N.busy || !e || !sl.length ? 'disabled' : ''}>Planung erstellen</button>${N.busy ? '<button class="btn" data-a="stop">Stopp</button>' : ''}
+      <span class="hint" style="margin:0" id="genNote">${sampleFn === false ? 'Du erhältst einen Auftrag zum Kopieren in einen KI-Chat (z. B. Copilot mit edu.vs.ch) und fügst die Antwort danach ein.' : 'Dauert 1–3 Minuten. Claude schreibt den Entwurf, du prüfst ihn danach.'}</span></div>
+    <div class="prog" id="prog" ${N.busy || N.prog ? '' : 'hidden'}>${esc(N.prog)}<div class="barp"><i id="progBar"></i></div></div></section>`;
+}
+async function readFiles(list){
+  for (const file of list) {
+    const f = {name:file.name, text:'', images:[], status:'wird gelesen …'}; N.files.push(f); renderNeu();
+    try {
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') await readPdf(file, f);
+      else if (/^image\//.test(file.type)) { f.images.push(file); f.status = 'Foto'; }
+      else { f.text = (await file.text()).slice(0, 150000); f.status = `${Math.round(f.text.length / 1000)}k Zeichen`; }
+    } catch (e) { f.status = 'konnte nicht gelesen werden'; }
+    renderNeu();
+  }
+}
+let pdfLib = null;
+function loadPdfJs(){
+  if (pdfLib) return pdfLib;
+  pdfLib = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.js', location.href).href; res(window.pdfjsLib); }; s.onerror = rej; document.head.appendChild(s); });
+  return pdfLib;
+}
+async function readPdf(file, f){
+  const lib = await loadPdfJs();
+  const pdf = await lib.getDocument({data:await file.arrayBuffer()}).promise;
+  const max = Math.min(pdf.numPages, 60); let scans = 0;
+  for (let i = 1; i <= max; i++) {
+    const pg = await pdf.getPage(i); const tc = await pg.getTextContent();
+    const t = tc.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 80) f.text += `\n--- PDF-Seite ${i} ---\n${t}`;
+    else if (scans < 12) { const vp = pg.getViewport({scale:1}); const sc = 1400 / vp.width; const v2 = pg.getViewport({scale:sc});
+      const c = document.createElement('canvas'); c.width = v2.width; c.height = v2.height;
+      await pg.render({canvasContext:c.getContext('2d'), viewport:v2}).promise;
+      f.images.push(await new Promise(r => c.toBlob(r, 'image/jpeg', .82))); scans++; }
+    f.status = `Seite ${i} von ${pdf.numPages} …`; renderFileStatus();
+  }
+  f.text = f.text.slice(0, 150000);
+  f.status = `${pdf.numPages} Seiten${f.text ? ' · Text' : ''}${f.images.length ? ` · ${f.images.length} als Bild` : ''}`;
+}
+let rfT; function renderFileStatus(){ clearTimeout(rfT); rfT = setTimeout(renderNeu, 300); }
+
+/* ================= KI-Aufträge ================= */
+function lpListe(fach, klasse, codes){
+  if (!LP) return {txt:'', allowed:new Set()};
+  const z = zykOf(klasse), lf = lpFach(fach); const allowed = new Set(); let txt = '';
+  const komps = codes && codes.length ? [...new Set(codes.map(c => c.split('.').slice(0, 3).join('.')))].map(c => LPI.get(c)).filter(Boolean)
+    : LP.k.filter(k => k.fach === lf && k.stufen.some(s => s.z === z));
+  for (const k of komps) {
+    txt += `\n${k.code} ${k.text}\n`;
+    for (const s of k.stufen.filter(s => !z || s.z === z)) { const key = k.code + '.' + s.id; allowed.add(key);
+      txt += `  ${key}${codes && codes.includes(key) ? ' ★' : ''}${s.ga ? ' [Grundanspruch]' : ''}: ${s.text.replace(/\n/g, ' ')}${s.inh ? ' (Inhalte: ' + s.inh + ')' : ''}\n`; }
+  }
+  return {txt, allowed};
+}
+const JSONFORM = `{"titel":"…","lebenswelt":"ein Satz","kompetenzen":[{"code":"GG.3.1","stufen":["a","c"],"warum":"…"}],"lernziele":[{"id":"Z1","text":"Ich kann …","niveau":"Grundanspruch","lp":["GG.3.1.a"]}],"lektionen":[{"typ":"Erarbeitung","titel":"…","ziele":["Z1"],"ablauf":[{"phase":"Ankommen","min":5,"text":"…","kb":["work:Plenum","pick"]}],"lehrmittel":"Themenbuch S. …","material":"…","formativ":{"form":"Exit-Ticket","text":"konkrete Frage oder Aufgabe"},"differenzierung":"…"}],"summativ":[{"titel":"A – …","form":"schriftlich","dauer":"40 Min.","beschreibung":"…","punkte":[{"ziel":"Z1","punkte":6,"aufgabe":"…"}],"kriterien":["…"]}],"hinweise":"…"}`;
+const REGELN = n => `REGELN
+- Constructive Alignment: Lernziele, Lektionen und Beurteilung passen genau zusammen. Jedes Lernziel wird in mindestens einer Lektion geübt und in JEDER summativen Variante mit Punkten beurteilt.
+- 3 bis 6 Lernziele als «Ich kann …» mit beobachtbarem Verb (Operator). niveau ist "Grundanspruch" oder "erweitert". lp enthält 1–3 Stufen-Codes im Format GG.3.1.a, NUR aus der Lehrplanliste. Mit ★ markierte Stufen sind von der Planungshilfe vorgesehen und sollen abgedeckt werden.
+- Genau ${n} Lektionen à 45 Minuten, in der Reihenfolge der Termine. Die letzte Lektion hat typ "Beurteilung" (summative Lernkontrolle, formativ null). ${n >= 6 ? 'Die vorletzte Lektion ist Rückblick/Repetition (typ "Übung").' : ''}
+- typ jeder Lektion ist eine Aufgabenfunktion nach LUKAS: Konfrontation, Erarbeitung, Vertiefung, Übung, Synthese, Transfer oder Beurteilung. Die Einheit beginnt mit Konfrontation und baut sinnvoll auf.
+- ablauf: 2–5 Phasen nach AVIVA (phase: Ankommen, Vorwissen, Informieren, Verarbeiten oder Auswerten), Minuten zusammen 45, jeder text höchstens 2 kurze Sätze, konkret und umsetzbar.
+- Jede Lektion ausser der letzten hat eine formative Kurzevaluation (max. 5 Min.) mit konkreter Frage oder Aufgabe (z. B. Exit-Ticket, 3 Kontrollfragen, Ampel, Partnerkontrolle).
+- differenzierung: ein Satz (Grundanspruch / erweitert).
+- kb: Elemente des digitalen Klassenbildschirms für jede Phase, sparsam (0–3), NUR aus: timer (Zeit der Phase), work:Ruhe, work:Flüstern, work:Allein, work:Partner, work:Gruppe, work:Plenum (Arbeitsform-Symbol), pick (Zufallsname), groups (Gruppen bilden), wheel (Glücksrad), dice (Würfel), traffic (Ampel/Selbsteinschätzung), noise (Lärmpegel), qr (QR-Code für einen Link), draw (Zeichenfläche), stop (Stoppuhr). Wähle, was den Ablauf für die Klasse sichtbar macht, z. B. timer + work:Partner in Arbeitsphasen, pick beim Auswerten im Plenum.
+- lehrmittel: konkrete Seiten, soweit aus dem Lehrmittel-Auszug oder der Seitenangabe ersichtlich. Erfinde keine Seitenzahlen; wenn unklar, schreibe "siehe Lehrmittel".
+- Die verbindlichen Inhalte der Planungshilfe müssen vorkommen. Anwendungskompetenzen MIA und ausserschulische Lernorte aus der Planungshilfe sinnvoll einbauen.
+- summativ: 2 bis 3 unterschiedliche Varianten (z. B. schriftlich, Produkt, mündlich) mit Punkten pro Lernziel und 3–5 Kriterien.
+- Sprache: Deutsch mit Schweizer Rechtschreibung (ss statt ß), knapp, für Lehrpersonen.
+ANTWORT: nur JSON, ohne weiteren Text, in genau dieser Form:
+${JSONFORM}`;
+function kontext(e, H, sl, opts = {}){
+  const prof = S.setup.profile[gname(e)];
+  return `KONTEXT
+Fach: ${e.fach}${H && H.fach !== e.fach ? ' – Teil ' + H.fach : ''} · Klasse: ${gname(e)} (Stufe ${e.klasse}, Zyklus ${zykOf(e.klasse) || '?'}, Kanton Wallis) · Thema: ${H ? H.thema : N.thema || 'gemäss Lehrmittel-Auszug'}
+Termine (${sl.length} Lektionen): ${sl.map((s, i) => `${i + 1}) ${fmtS(s.d)}${dt(s.d).getFullYear()}`).join(', ')}
+${prof ? 'Klassenprofil: ' + prof + '\n' : ''}${N.seiten ? 'Seitenangabe im Lehrmittel: ' + N.seiten + '\n' : ''}${N.wunsch ? 'Wünsche der Lehrperson: ' + N.wunsch + '\n' : ''}
+PLANUNGSHILFE DER FACHBERATUNG
+${H ? `${HILFE_META.titel} (${HILFE_META.quelle})
+Thema: ${H.thema} · Lehrmittel: ${H.lm} · vorgesehen: ${H.n} Lektionen
+Verbindliche Inhalte: ${H.inhalte.join('; ')}
+Kompetenzstufen: ${H.lp.join(', ')}${H.mia ? '\nAnwendungskompetenzen MIA: ' + H.mia : ''}${H.orte ? '\nAusserschulischer Lernort: ' + H.orte : ''}${H.w2030 ? '\nWallis 2030 (wallis2030.ch) alternativ für: ' + H.w2030.join(', ') : ''}
+Allgemein: ${HILFE_META.hinweise.join(' ')}` : (S.setup.hilfeText[e.fach] ? S.setup.hilfeText[e.fach].slice(0, 30000) : 'keine')}
+`;
+}
+const fehler = e => ({not_granted:'Die Nutzung von Claude wurde nicht erlaubt.', rate_limited:'Zu viele Anfragen oder Nutzungslimit erreicht – bitte später erneut versuchen.', invalid_json:'Die Antwort war unvollständig. Bitte noch einmal versuchen.', prompt_too_large:'Der Lehrmittel-Auszug ist zu gross – bitte weniger Seiten hochladen.', image_rejected:'Ein Bild wurde nicht akzeptiert – anderes Format verwenden.', images_unavailable:'Bilder können hier nicht gesendet werden – bitte PDF mit Text verwenden.', session_expired:'Bitte neu anmelden.', refused:'Claude hat diese Anfrage abgelehnt.', cancelled:'Abgebrochen.'}[e && e.code] || 'Die Erstellung ist fehlgeschlagen. Bitte erneut versuchen.');
+function normalize(j, allowed, n){
+  const ok = c => allowed.has(c) && stufe(c);
+  const lz = (Array.isArray(j.lernziele) ? j.lernziele : []).slice(0, 8).map((z, i) => ({id:'Z' + (i + 1), _old:String(z.id || ''), text:String(z.text || ''), niveau:z.niveau === 'erweitert' ? 'erweitert' : 'Grundanspruch', lp:(Array.isArray(z.lp) ? z.lp : []).map(String).filter(ok)}));
+  const idmap = Object.fromEntries(lz.map(z => [z._old, z.id])); lz.forEach(z => delete z._old);
+  const mapZ = a => [...new Set((Array.isArray(a) ? a : []).map(x => idmap[String(x)] || String(x)).filter(x => lz.some(z => z.id === x)))];
+  const komp = new Map();
+  (Array.isArray(j.kompetenzen) ? j.kompetenzen : []).forEach(k => (Array.isArray(k.stufen) ? k.stufen : []).forEach(s => { const key = String(k.code) + '.' + String(s); if (ok(key)) { const r = komp.get(String(k.code)) || {code:String(k.code), stufen:[], warum:String(k.warum || '')}; if (!r.stufen.includes(String(s))) r.stufen.push(String(s)); komp.set(r.code, r); } }));
+  lz.forEach(z => z.lp.forEach(key => { const c = key.split('.').slice(0, -1).join('.'), s = key.split('.').pop(); const r = komp.get(c) || {code:c, stufen:[], warum:''}; if (!r.stufen.includes(s)) r.stufen.push(s); komp.set(c, r); }));
+  const les = (Array.isArray(j.lektionen) ? j.lektionen : []).slice(0, n).map(l => ({typ:String(l.typ || 'Erarbeitung'), titel:String(l.titel || ''), ziele:mapZ(l.ziele),
+    ablauf:(Array.isArray(l.ablauf) ? l.ablauf : []).map(a => { const o = {phase:String(a.phase || ''), min:+a.min || '', text:String(a.text || '')}; o.kb = Array.isArray(a.kb) ? [...new Set(a.kb.map(String).filter(k => KBL[k]))] : suggestKb(o); return o; }),
+    lehrmittel:String(l.lehrmittel || ''), material:String(l.material || ''), formativ:l.formativ && l.formativ.text ? {form:String(l.formativ.form || 'Kurzevaluation'), text:String(l.formativ.text)} : null, differenzierung:String(l.differenzierung || '')}));
+  const sum = (Array.isArray(j.summativ) ? j.summativ : []).slice(0, 3).map(v => ({titel:String(v.titel || ''), form:String(v.form || ''), dauer:String(v.dauer || ''), beschreibung:String(v.beschreibung || ''),
+    punkte:(Array.isArray(v.punkte) ? v.punkte : []).map(x => ({ziel:idmap[String(x.ziel)] || String(x.ziel), punkte:+x.punkte || 0, aufgabe:String(x.aufgabe || '')})).filter(x => lz.some(z => z.id === x.ziel)),
+    kriterien:(Array.isArray(v.kriterien) ? v.kriterien : []).map(String)}));
+  if (!lz.length || !les.length) throw {code:'invalid_json'};
+  return {titel:String(j.titel || ''), lebenswelt:String(j.lebenswelt || ''), kompetenzen:[...komp.values()], lernziele:lz, lektionen:les, summativ:sum, gewaehlt:0,
+    hinweise:String(j.hinweise || '') + (les.length < n ? ` (Der Entwurf enthält ${les.length} statt ${n} Lektionen.)` : '')};
+}
+async function getSample(){
+  if (sampleFn) return sampleFn;
+  try { if (typeof claude !== 'undefined' && claude.use) { const s = await claude.use('sample'); if (s) { sampleFn = s; sampleLim = await s.limits().catch(() => null); return s; } } } catch (e) {}
+  sampleFn = false; return null;
+}
+async function generate(){
+  const e = S.setup.stundenplan.find(x => x.id === N.eintrag); if (!e) return;
+  const H = N.hilfe ? HILFEN.find(h => h.klasse + '|' + h.fach + '|' + h.thema === N.hilfe) : null;
+  const n = +N.n || 12, sl = slots(e, N.start, n);
+  const sample = await getSample();
+  const {txt, allowed} = lpListe(e.fach, e.klasse, H ? H.lp : null);
+  let lm = N.files.map(f => f.text ? `### ${f.name}\n${f.text}` : '').join('\n').slice(0, 160000);
+  let imgs = sample ? N.files.flatMap(f => f.images) : []; const maxI = sampleLim && sampleLim.images ? sampleLim.images.maxCount : 0;
+  if (imgs.length && !maxI) { imgs = []; toast('Fotos können hier nicht gesendet werden – nur Text wird verwendet.'); }
+  if (imgs.length > maxI) { imgs = imgs.slice(0, maxI); toast(`Es werden nur die ersten ${maxI} Bilder verwendet.`); }
+  const mk = omit => `Du bist eine erfahrene Lehrperson und Fachdidaktikerin für die obligatorische Schule im Kanton Wallis (Lehrplan 21). Erstelle eine mittelfristige Planung für eine Unterrichtseinheit vom Start bis zur summativen Beurteilung.
+
+${kontext(e, H, sl)}
+LEHRMITTEL-AUSZUG${imgs.length ? ` (zusätzlich ${imgs.length} Seitenbilder beigelegt)` : ''}
+${omit ? '(Die Lehrmittelseiten sind in diesem Chat als Datei angehängt.)' : lm || (imgs.length ? '(siehe Bilder)' : 'keiner hochgeladen – plane aufgrund der Planungshilfe und des Lehrplans und schreibe bei lehrmittel "siehe Lehrmittel"')}
+
+LEHRPLAN 21 – mögliche Kompetenzstufen (verwende NUR diese Codes):${txt || '\n(keine Lehrplandaten)'}
+
+${REGELN(n)}`;
+  const prompt = mk(false);
+  const finish = j => {
+    const p = Object.assign({id:uid(), t:Date.now(), sp:e.id, gruppe:gname(e), fach:e.fach, klasse:e.klasse, thema:H ? H.thema : N.thema, hilfe:N.hilfe, start:N.start, n, ausfall:[],
+      quellen:N.files.map(f => f.name).concat(N.seiten ? [N.seiten] : [])}, normalize(j, allowed, n));
+    if (!p.titel) p.titel = p.thema || 'Neue Planung';
+    S.plans.push(p); S.active = p.id; markDirty(p);
+    N.busy = false; N.prog = ''; LMCACHE[p.id] = {lm, imgs};
+    renderSel(); setTab('plan'); toast('Entwurf erstellt – bitte prüfen und anpassen.');
+  };
+  if (!sample) { openKi({titel:'Planung mit einem KI-Chat erstellen', mk, lm:!!lm, imgs:N.files.some(f => f.images.length), apply:finish}); return; }
+  N.busy = true; N.prog = 'Claude denkt nach … (Zustimmung im Dialog nötig, falls gefragt)'; N.ctl = new AbortController(); renderNeu();
+  try {
+    const j = await sample.json(prompt, {images:imgs.length ? imgs : undefined, signal:N.ctl.signal, cache:false, onText:({text}) => {
+      const c = (text.match(/"typ"\s*:/g) || []).length;
+      N.prog = c ? `Lektion ${Math.min(c, n)} von ${n} wird geschrieben …` : 'Lernziele werden formuliert …';
+      const pe = $('#prog'); if (pe) { pe.firstChild.textContent = N.prog; const b = $('#progBar'); if (b) b.style.width = Math.min(100, 8 + c / n * 90) + '%'; } }});
+    finish(j);
+  } catch (err) { N.busy = false; N.prog = fehler(err); renderNeu(); }
+}
+const LMCACHE = {};
+async function regen(i, wunsch){
+  const p = plan(); const sample = await getSample();
+  const e = entryOf(p) || {fach:p.fach, klasse:p.klasse};
+  const H = p.hilfe ? HILFEN.find(h => h.klasse + '|' + h.fach + '|' + h.thema === p.hilfe) : null;
+  const {txt, allowed} = lpListe(p.fach, p.klasse, H ? H.lp : null); const cache = LMCACHE[p.id];
+  const sl = slots(e, p.start, p.lektionen.length, p.ausfall);
+  const isSum = i === 'sum';
+  const basis = `Bestehende Planung «${p.titel}» (${p.fach}, ${p.klasse}).
+Lernziele: ${p.lernziele.map(z => z.id + ': ' + z.text).join(' | ')}
+Lektionen: ${p.lektionen.map((l, k) => `${k + 1}) ${l.typ}: ${l.titel} [${l.ziele.join(',')}]`).join(' | ')}
+${H ? 'Planungshilfe: ' + H.thema + ' – verbindlich: ' + H.inhalte.join('; ') + (H.mia ? ' – MIA: ' + H.mia : '') : ''}
+${cache && cache.lm ? 'Lehrmittel-Auszug:\n' + cache.lm.slice(0, 60000) : ''}`;
+  const prompt = isSum ? `${basis}
+
+Schlage 2 bis 3 neue, unterschiedliche Varianten der summativen Beurteilung vor. Jede Variante beurteilt JEDES Lernziel (${p.lernziele.map(z => z.id).join(', ')}) mit Punkten und hat 3–5 Kriterien.${wunsch ? ' Wunsch der Lehrperson: ' + wunsch : ''} Schweizer Rechtschreibung (ss).
+ANTWORT: nur JSON: {"summativ":[{"titel":"A – …","form":"…","dauer":"…","beschreibung":"…","punkte":[{"ziel":"Z1","punkte":4,"aufgabe":"…"}],"kriterien":["…"]}]}`
+  : `${basis}
+
+Schlage für Lektion ${i + 1}${sl[i] ? ' (' + fmtS(sl[i].d) + ')' : ''} einen neuen Ablauf vor. Bisher: ${JSON.stringify(p.lektionen[i])}
+${wunsch ? 'Wunsch der Lehrperson: ' + wunsch : 'Mache sie abwechslungsreicher und schüleraktiver.'}
+Behalte die Lernziele und die Stelle im Aufbau bei. Ablauf in AVIVA-Phasen (45 Min.), konkrete formative Kurzevaluation${p.lektionen[i].typ === 'Beurteilung' ? ' (hier null, da summative Beurteilung)' : ''}, Differenzierung in einem Satz, keine erfundenen Seitenzahlen. Schweizer Rechtschreibung (ss).
+ANTWORT: nur JSON eines Lektionsobjekts: {"typ":"…","titel":"…","ziele":["Z1"],"ablauf":[{"phase":"Ankommen","min":5,"text":"…","kb":["work:Plenum"]}],"lehrmittel":"…","material":"…","formativ":{"form":"…","text":"…"},"differenzierung":"…"}
+kb je Phase NUR aus: timer, work:Ruhe, work:Flüstern, work:Allein, work:Partner, work:Gruppe, work:Plenum, pick, groups, wheel, dice, traffic, noise, qr, draw, stop.`;
+  const apply = j => {
+    if (isSum) { const tmp = normalize({lernziele:p.lernziele, lektionen:[{}], summativ:j.summativ}, allowed, 1); if (!tmp.summativ.length) throw {code:'invalid_json'}; p.summativ = tmp.summativ; p.gewaehlt = 0; }
+    else { const tmp = normalize({lernziele:p.lernziele, lektionen:[j.lektion || j], summativ:[]}, allowed, 1); p.lektionen[i] = tmp.lektionen[0]; }
+    markDirty(p); renderPlan(); renderSel(); toast('Neuer Vorschlag übernommen.');
+  };
+  if (!sample) { openKi({titel:isSum ? 'Neue Beurteilungsvarianten' : `Neuer Vorschlag für Lektion ${i + 1}`, mk:() => prompt, lm:false, imgs:false, apply}); return; }
+  const row = isSum ? $('#svb') : $('#L' + i); if (row) row.classList.add('busy');
+  toast('Claude schreibt einen neuen Vorschlag …');
+  try {
+    apply(await sample.json(prompt, {cache:false, modelTier:'default'}));
+  } catch (err) { if (row) row.classList.remove('busy'); toast(fehler(err)); }
+}
+
+/* ================= Klassenbildschirm ================= */
+function kbData(){
+  return {app:'planungsassistent-lektionen', v:1, t:Date.now(), units:S.plans.map(p => { const sl = slots(entryOf(p), p.start, p.lektionen.length, p.ausfall);
+    return {id:p.id, t:p.t || 0, fach:p.fach, gruppe:p.gruppe || p.klasse, klasse:p.klasse, thema:p.thema || p.titel, titel:p.titel,
+      ziele:p.lernziele.map(z => ({id:z.id, text:z.text})),
+      lektionen:p.lektionen.map((l, i) => ({d:sl[i] ? sl[i].d : '', typ:l.typ, titel:l.titel, ziele:l.ziele, lehrmittel:l.lehrmittel || '', formativ:l.formativ || null,
+        ablauf:l.ablauf.map(a => ({phase:a.phase, min:+a.min || 0, text:a.text, kb:a.kb || []}))}))}; })};
+}
+let kbOpen = null;
+function openKb(btn, i, j){
+  const pop = $('#kbp'), a = plan().lektionen[i].ablauf[j]; kbOpen = {i, j};
+  pop.innerHTML = `<b>Klassenbildschirm · ${esc(a.phase)}</b><div>${KB.map(([k, t]) => `<button class="chip" data-a="kbt" data-k="${esc(k)}" aria-pressed="${(a.kb || []).includes(k)}">${esc(t)}</button>`).join('')}</div>`;
+  const r = btn.getBoundingClientRect(); pop.hidden = false;
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px'; pop.style.left = Math.max(8, Math.min(r.left + window.scrollX - 120, document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+}
+document.addEventListener('pointerdown', ev => { const pop = $('#kbp'); if (!pop.hidden && !ev.target.closest('#kbp,.kbe')) pop.hidden = true; });
+
+/* ================= Jahresband ================= */
+function renderJahr(){
+  const sj = S.setup.sj, k = KAL[sj]; const a = dt(k.start), b = dt(k.ende), span = b - a;
+  const pos = s => Math.max(0, Math.min(100, (dt(s) - a) / span * 100));
+  const months = []; let m = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+  while (m < b) { months.push(m); m = new Date(m.getFullYear(), m.getMonth() + 1, 1); }
+  const MN = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  const fer = k.frei.filter(f => f[0] !== f[1]).map(f => `<i class="yf" style="left:${pos(f[0])}%;width:${pos(f[1]) - pos(f[0])}%" title="${esc(f[2])}"></i>`).join('');
+  const rows = S.setup.stundenplan.map(e => {
+    const ps = S.plans.filter(p => entryOf(p) === e).map(p => { const sl = slots(e, p.start, p.lektionen.length, p.ausfall); if (!sl.length) return '';
+      const l = pos(sl[0].d), r = pos(sl[sl.length - 1].d); return `<button class="yp${p.beispiel ? ' bsp' : ''}" style="left:${l}%;width:${Math.max(r - l, 1.2)}%" data-a="open" data-id="${esc(p.id)}" title="${esc(p.titel)}: ${esc(fmtL(sl[0].d))} – ${esc(fmtL(sl[sl.length - 1].d))}">${esc(p.thema || p.titel)}</button>`; }).join('');
+    const total = Object.values(e.tage).reduce((s, v) => s + (+v || 0), 0);
+    const hs = hilfenFor(e);
+    const verf = slots(e, k.start, 999).filter(x => x.d <= k.ende).length;
+    return `<div class="yr"><div class="lab">${esc(e.fach)} ${esc(gname(e))}<small>${verf} L im Schuljahr${hs.length ? ` · Planungshilfe ${hs.reduce((s, h) => s + h.n, 0)} L` : ''}</small></div><div class="tr">${fer}${ps}</div></div>`; }).join('');
+  $('#jahr').innerHTML = `<div class="yb"><div class="ybi">
+    <div class="ym"><div><b style="color:var(--ink)">Schuljahr ${esc(sj)}</b></div><div class="tr">${months.map(x => `<span style="left:${pos(iso(x))}%">${MN[x.getMonth()]}</span>`).join('')}</div></div>
+    ${rows || '<p class="hint">Noch kein Stundenplan erfasst.</p>'}</div>
+    <div class="ylg"><span><i style="background:var(--fer)"></i>Ferien</span><span><i style="background:var(--btn)"></i>Geplantes Thema (anklicken zum Öffnen)</span></div></div>`;
+}
+
+/* ================= Schuljahr einrichten ================= */
+function renderSetup(){
+  const st = S.setup;
+  const klassen = [...new Set(st.stundenplan.map(gname).filter(Boolean))];
+  const andere = [...new Set(st.stundenplan.map(e => e.fach).filter(f => f && !['Geo/Gesch','Geografie','Geschichte'].includes(f)))];
+  $('#setup').innerHTML = `
+  <section class="card"><h2>Schuljahr und Ferien</h2><p class="hint">Ferienplan der Schulen Visp (vispschulen.ch). Eigene schulfreie Tage wie Sporttag oder Projektwoche hier ergänzen.</p>
+    <label class="f" style="max-width:240px">Schuljahr<select id="sjSel">${Object.keys(KAL).map(k => `<option${k === st.sj ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+    <ul class="fl" style="margin-top:12px">${FERIENTEXT[st.sj].map(f => `<li><b>${esc(f[0])}</b>${esc(f[1])}</li>`).join('')}</ul>
+    <div style="margin-top:14px;font-weight:600;font-size:14px">Weitere freie Tage</div>
+    ${st.extra.map((x, i) => `<div class="xrow"><input class="inp" type="date" data-s="extra.${i}.von" value="${esc(x.von)}" aria-label="von"><input class="inp" type="date" data-s="extra.${i}.bis" value="${esc(x.bis)}" aria-label="bis"><input class="inp" data-s="extra.${i}.name" value="${esc(x.name)}" placeholder="z. B. Sporttag" aria-label="Bezeichnung"><button class="btn sm ghost" data-a="rmx" data-i="${i}" aria-label="entfernen">✕</button></div>`).join('')}
+    <button class="btn sm" data-a="addx" style="margin-top:8px">+ Freier Tag</button></section>
+  <section class="card"><h2>Stundenplan</h2><p class="hint">Lektionen pro Wochentag für jedes Fach und jede Klasse. 3OS entspricht 11OS. Geo/Gesch nutzt die Planungshilfen Geografie und Geschichte.${st.stundenplan.some(e => e.beispiel) ? ' <b>Beispielwert – bitte anpassen.</b>' : ''}</p>
+    <div class="scroll"><table class="sp"><thead><tr><th>Fach</th><th>Klasse</th><th>Stufe</th>${['Mo','Di','Mi','Do','Fr'].map(d => `<th>${d}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${st.stundenplan.map((e, i) => `<tr><td><select data-s="stundenplan.${i}.fach" aria-label="Fach">${FAECHER.map(f => `<option${f === e.fach ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></td>
+      <td><input data-s="stundenplan.${i}.gruppe" value="${esc(e.gruppe || '')}" placeholder="3OSh" size="6" aria-label="Klassenbezeichnung"></td>
+      <td><select data-s="stundenplan.${i}.klasse" aria-label="Stufe">${KLASSEN.map(k => `<option${k === e.klasse ? ' selected' : ''}>${k}</option>`).join('')}</select></td>
+      ${[1, 2, 3, 4, 5].map(d => `<td class="d"><input type="number" min="0" max="4" data-s="stundenplan.${i}.tage.${d}" value="${esc(e.tage[d] || 0)}" aria-label="${TAGE[d]}"></td>`).join('')}
+      <td><button class="btn sm ghost" data-a="rmsp" data-i="${i}" aria-label="entfernen">✕</button></td></tr>`).join('')}</tbody></table></div>
+    <button class="btn sm" data-a="addsp" style="margin-top:8px">+ Fach</button></section>
+  <section class="card"><h2>Klassenprofile</h2><p class="hint">Was die KI über die Klasse wissen soll – ohne Namen oder Personendaten.</p>
+    <div class="fgrid">${klassen.map(k => `<label class="f">${esc(k)}<textarea data-s="profile.${k}" rows="3" placeholder="z. B. 20 Lernende, heterogen; 4 mit Lernzielanpassung; iPads 1:1; gern Gruppenarbeit">${esc(st.profile[k] || '')}</textarea></label>`).join('')}</div></section>
+  <section class="card"><h2>Sichern und übertragen</h2><p class="hint">Sicherung von Stundenplan, Einstellungen und allen Planungen – zum Wechsel auf ein anderes Gerät oder von Claude auf die Schul-Version. Eine einzelne Planung (über «Exportieren») lässt sich hier ebenfalls laden.</p>
+    <div class="go"><button class="btn pri" data-a="backup">Alles sichern</button><button class="btn" data-a="restore">Sicherung oder Planung laden</button></div></section>
+  <section class="card"><h2>Planungshilfen der Fachberatung</h2><p class="hint">Werden bei jeder Planung mitgegeben: verbindliche Inhalte, Kompetenzstufen, Lektionen.</p>
+    <details class="hx"><summary>✓ ${esc(HILFE_META.titel)} – ${HILFEN.length} Themen hinterlegt</summary>
+      <table class="ht"><tbody>${HILFEN.map(h => `<tr><td><b>${esc(h.klasse)}</b> ${esc(h.fach)}</td><td>${esc(h.thema)}</td><td>${h.n} L</td><td>${h.lp.map(esc).join(', ')}</td></tr>`).join('')}</tbody></table>
+      <p class="ga">${esc(HILFE_META.quelle)}</p></details>
+    ${andere.map(f => `<label class="f" style="margin-top:12px">Planungshilfe ${esc(f)} (Text einfügen)<textarea data-s="hilfeText.${f}" rows="4" placeholder="Text der Umsetzungs- und Planungshilfe einfügen oder PDF einlesen">${esc(st.hilfeText[f] || '')}</textarea></label>
+      <button class="btn sm" data-a="hilfepdf" data-f="${esc(f)}" style="margin-top:6px">PDF einlesen</button>`).join('')}</section>`;
+}
+
+/* ================= Gesamt ================= */
+function renderSel(){ $('#planSel').innerHTML = S.plans.map(p => `<option value="${esc(p.id)}"${p.id === S.active ? ' selected' : ''}>${esc(p.thema || p.titel)} · ${esc(p.fach)} ${esc(p.gruppe || p.klasse)}</option>`).join(''); }
+function renderTab(){ ({plan:renderPlan, neu:renderNeu, jahr:renderJahr, setup:renderSetup})[tab](); }
+function renderAll(){ renderSel(); renderTab(); }
+function setTab(t){ tab = t; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + t); renderTab(); window.scrollTo(0, 0); }
+let toastT; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+function ask(title, text, yes){ return new Promise(res => { const m = $('#modal'); $('#mT').textContent = title; $('#mP').textContent = text; $('#mYes').textContent = yes || 'OK'; m.hidden = false; $('#mYes').focus();
+  const done = v => { m.hidden = true; res(v); }; $('#mYes').onclick = () => done(true); $('#mNo').onclick = () => done(false); }); }
+const fname = s => (s || 'Planung').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'Planung';
+async function saveFile(name, data){
+  try { if (typeof claude !== 'undefined' && claude.use) { const dl = await claude.use('downloads'); if (dl) { try { await dl.save({filename:name, data}); toast('Datei gespeichert.'); } catch (e) { toast(e && e.code === 'declined' ? 'Speichern abgebrochen.' : 'Datei konnte nicht gespeichert werden.'); } return; } } } catch (e) {}
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:name.endsWith('.json') ? 'application/json' : 'text/html'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const setPath = (o, path, v) => { const ks = path.split('.'); for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = v; };
+
+/* ================= Ereignisse ================= */
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.dataset.p) { const p = plan(); setPath(p, el.dataset.p, el.textContent); markDirty(p); if (el.dataset.p === 'titel') renderSel(); return; }
+  if (el.dataset.s) { setPath(S.setup, el.dataset.s, el.type === 'number' ? (+el.value || 0) : el.value); markDirty(null, true); if (/^stundenplan\.\d+\.(fach|klasse)$/.test(el.dataset.s)) renderSetup(); return; }
+  if (el.id === 'sjSel') { S.setup.sj = el.value; markDirty(null, true); renderSetup(); return; }
+  if (el.id === 'nE') { N.eintrag = el.value; N.hilfe = null; N.start = ''; renderNeu(); return; }
+  if (el.id === 'nT') { N.thema = el.value; return; }
+  if (el.id === 'nP') { N.seiten = el.value; return; }
+  if (el.id === 'nW') { N.wunsch = el.value; return; }
+  if (el.id === 'nS' || el.id === 'nN') { N.start = $('#nS').value; N.n = +$('#nN').value || ''; clearTimeout(el._t); el._t = setTimeout(() => { const f = document.activeElement && document.activeElement.id; renderNeu(); if (f) { const x = document.getElementById(f); if (x) x.focus(); } }, 500); return; }
+  if (el.id === 'stDate' && el.value) { const p = plan(); p.start = el.value; p.ausfall = []; markDirty(p); renderPlan(); return; }
+});
+document.addEventListener('change', ev => { if (ev.target.id === 'fileIn') { readFiles([...ev.target.files]); ev.target.value = ''; } if (/^stundenplan\.\d+\.gruppe$/.test(ev.target.dataset.s || '')) renderSetup(); });
+$('#hilfeIn').addEventListener('change', async ev => {
+  const file = ev.target.files[0]; const f = ev.target.dataset.f; ev.target.value = ''; if (!file || !f) return;
+  try { let t = ''; if (/\.pdf$/i.test(file.name)) { const o = {text:'', images:[], status:''}; await readPdf(file, o); t = o.text; } else t = await file.text();
+    S.setup.hilfeText[f] = t.slice(0, 40000); markDirty(null, true); renderSetup(); toast('Planungshilfe eingelesen.'); } catch (e) { toast('Datei konnte nicht gelesen werden.'); }
+});
+document.addEventListener('dragover', ev => { const d = ev.target.closest && ev.target.closest('#drop'); if (d) { ev.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', ev => { const d = ev.target.closest && ev.target.closest('#drop'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', ev => { const d = ev.target.closest && ev.target.closest('#drop'); if (d) { ev.preventDefault(); d.classList.remove('over'); readFiles([...ev.dataTransfer.files]); } });
+$('#planSel').addEventListener('change', ev => { S.active = ev.target.value; markDirty(); if (tab !== 'plan') setTab('plan'); else renderPlan(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-a]'); if (!t) return;
+  const a = t.dataset.a, i = +t.dataset.i, p = plan();
+  switch (a) {
+    case 'tab': setTab(t.dataset.v); return;
+    case 'hilfe': { N.hilfe = t.dataset.k || null; const H = HILFEN.find(h => h.klasse + '|' + h.fach + '|' + h.thema === N.hilfe); if (H) { N.n = H.n; N.thema = H.thema; } renderNeu(); return; }
+    case 'rmf': N.files.splice(i, 1); renderNeu(); return;
+    case 'gen': generate(); return;
+    case 'stop': if (N.ctl) N.ctl.abort(); return;
+    case 'regen-open': { const r = $('#rg' + i); r.hidden = !r.hidden; if (!r.hidden) r.querySelector('input').focus(); return; }
+    case 'regen': regen(i, $('#rg' + i).querySelector('input').value.trim()); return;
+    case 'regen-sum': regen('sum', ''); return;
+    case 'pick': p.gewaehlt = i; markDirty(p); renderPlan(); return;
+    case 'kb': openKb(t, i, +t.dataset.j); return;
+    case 'kbt': { if (!kbOpen) return; const a = p.lektionen[kbOpen.i].ablauf[kbOpen.j], k = t.dataset.k; a.kb = (a.kb || []).includes(k) ? a.kb.filter(x => x !== k) : [...(a.kb || []), k];
+      if (k.startsWith('work:') && a.kb.includes(k)) a.kb = a.kb.filter(x => x === k || !x.startsWith('work:'));
+      markDirty(p); $(`#kb-${kbOpen.i}-${kbOpen.j}`).innerHTML = kbChips(a); $('#kbp').querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', a.kb.includes(b.dataset.k))); return; }
+    case 'kbexport': saveFile('Lektionen_fuer_Klassenbildschirm.json', JSON.stringify(kbData())); toast('Im Klassenbildschirm: Widget «Lektion» › Importieren.'); return;
+    case 'ausfall': { const sl = slots(entryOf(p), p.start, p.lektionen.length, p.ausfall); const s = sl[i]; if (!s) return; p.ausfall.push(s.d + '#' + s.i); markDirty(p); renderPlan(); toast(`Lektion am ${fmtS(s.d)} fällt aus – die folgenden Lektionen rücken nach.`); return; }
+    case 'reset-ausfall': p.ausfall = []; markDirty(p); renderPlan(); return;
+    case 'open': S.active = t.dataset.id; markDirty(); renderSel(); setTab('plan'); return;
+    case 'del-plan': if (!await ask('Planung löschen?', `«${p.titel}» wird endgültig gelöscht.`, 'Löschen')) return;
+      S.plans = S.plans.filter(x => x.id !== p.id); dbDel('plan_' + p.id); if (!S.plans.length) S.plans = [structuredClone(BEISPIEL)]; S.active = S.plans[0].id; markDirty(); renderAll(); return;
+    case 'export': saveFile(fname(p.titel) + '.json', JSON.stringify({app:'planungsassistent', version:1, plan:p}, null, 1)); return;
+    case 'print': if (window.self === window.top) { window.print(); return; }
+      { const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+        saveFile(fname(p.titel) + '_Planung.html', `<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(p.titel)}</title><style>${css}body{background:#fff}main{padding:16px}.tools,.act,.regen{display:none!important}</style></head><body><main>${$('#plan').innerHTML}</main><script>setTimeout(()=>print(),700)<\/script></body></html>`); } return;
+    case 'addsp': S.setup.stundenplan.push({id:uid(), fach:'Geo/Gesch', klasse:'11OS', gruppe:'', tage:{}}); markDirty(null, true); renderSetup(); return;
+    case 'rmsp': S.setup.stundenplan.splice(i, 1); markDirty(null, true); renderSetup(); return;
+    case 'addx': S.setup.extra.push({von:'', bis:'', name:''}); markDirty(null, true); renderSetup(); return;
+    case 'rmx': S.setup.extra.splice(i, 1); markDirty(null, true); renderSetup(); return;
+    case 'backup': saveFile('Planungsassistent_Sicherung_' + iso(new Date()) + '.json', JSON.stringify({app:'planungsassistent', version:1, typ:'sicherung', setup:S.setup, plans:S.plans.filter(x => !x.beispiel)})); return;
+    case 'restore': $('#restIn').click(); return;
+    case 'hilfepdf': { const inp = $('#hilfeIn'); inp.dataset.f = t.dataset.f; inp.click(); return; }
+  }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if (!$('#modal').hidden) $('#mNo').click(); $('#kbp').hidden = true; }
+  if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('.regen')) { ev.preventDefault(); const b = ev.target.closest('.regen').querySelector('[data-a=regen]'); b.click(); } });
+
+
+/* ================= KI ohne Claude: Auftrag kopieren, Antwort einfügen ================= */
+let KI = null;
+function openKi(o){ KI = o; $('#kiT').textContent = o.titel;
+  $('#kiH').textContent = 'Kopiere den Auftrag in einen KI-Chat, den deine Schule erlaubt (z. B. Microsoft Copilot mit dem edu.vs.ch-Konto), und füge die Antwort der KI unten ein.' + (o.imgs ? ' Fotos und gescannte Seiten bitte im KI-Chat selbst anhängen.' : '');
+  $('#kiOmitL').hidden = !o.lm; $('#kiOmit').checked = false; $('#kiA').value = ''; $('#kiErr').hidden = true; fillKi(); $('#kiDlg').hidden = false; $('#kiCopy').focus(); }
+function fillKi(){ const p = KI.mk($('#kiOmit').checked); $('#kiP').value = p; $('#kiLen').textContent = Math.round(p.length / 1000) + ' 000 Zeichen' + (p.length > 30000 && KI.lm ? ' – für manche KI-Chats zu lang: Lehrmittel-Text weglassen und Datei anhängen.' : ''); }
+$('#kiOmit').addEventListener('change', fillKi);
+$('#kiCopy').addEventListener('click', async () => { const t = $('#kiP'); try { await navigator.clipboard.writeText(t.value); toast('Auftrag kopiert – jetzt im KI-Chat einfügen.'); } catch (e) { t.focus(); t.select(); toast('Bitte mit Ctrl+C bzw. Cmd+C kopieren.'); } });
+$('#kiNo').addEventListener('click', () => { $('#kiDlg').hidden = true; });
+$('#kiOk').addEventListener('click', () => { const s = $('#kiA').value, a = s.indexOf('{'), b = s.lastIndexOf('}'); let j = null;
+  try { j = JSON.parse(s.slice(a, b + 1)); } catch (e) {}
+  if (!j) { $('#kiErr').textContent = 'Darin wurde keine gültige Antwort gefunden. Bitte die ganze Antwort der KI einfügen (sie beginnt mit { und endet mit }).'; $('#kiErr').hidden = false; return; }
+  try { KI.apply(j); $('#kiDlg').hidden = true; } catch (e) { $('#kiErr').textContent = 'Die Antwort passt nicht zum erwarteten Aufbau (Lernziele oder Lektionen fehlen). Bitte die KI bitten, genau im verlangten JSON-Format zu antworten.'; $('#kiErr').hidden = false; } });
+$('#restIn').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; let d = null;
+  try { d = JSON.parse(await f.text()); } catch (e) {}
+  if (!d || (!d.setup && !d.plan && !Array.isArray(d.plans))) { toast('Diese Datei ist keine Sicherung oder Planung des Planungsassistenten.'); return; }
+  if (d.setup && d.setup.stundenplan) { if (!await ask('Sicherung laden?', 'Stundenplan und Einstellungen werden durch die Sicherung ersetzt. Planungen werden ergänzt bzw. aktualisiert.', 'Laden')) return; S.setup = d.setup; markDirty(null, true); }
+  const ps = (Array.isArray(d.plans) ? d.plans : d.plan ? [d.plan] : []).filter(p => p && p.id && Array.isArray(p.lektionen) && Array.isArray(p.lernziele));
+  for (const p of ps) { ensureKb(p); delete p.beispiel; const i = S.plans.findIndex(x => x.id === p.id); if (i < 0) S.plans.push(p); else S.plans[i] = p; markDirty(p); }
+  S.plans = S.plans.filter(p => !p.beispiel || !ps.length); if (!S.plans.length) S.plans = [structuredClone(BEISPIEL)];
+  if (ps.length) S.active = ps[0].id; markDirty(); renderAll(); toast(ps.length ? `${ps.length} Planung${ps.length > 1 ? 'en' : ''} geladen.` : 'Einstellungen geladen.');
+});
+loadLocal(); setStatus(); renderAll(); initDb();
+try { localStorage.setItem('planassist-lektionen', JSON.stringify(kbData())); } catch (e) {}
+getSample().then(() => { if (tab === 'neu') renderNeu(); });
+}
+</script>
+</body>
+</html>
